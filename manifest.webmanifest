@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "NOTEMETQ",
+  "short_name": "NOTEMETQ",
+  "description": "NOTEMETQ official workspace and digital identity cards.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
+  "icons": [
+    {
+      "src": "/icons/notemetq.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
