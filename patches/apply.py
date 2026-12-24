@@ -13,6 +13,8 @@ app = root / 'src/NOTEMETQ.Spatial/App.cs'
 s = app.read_text(encoding='utf-8')
 if 'using NOTEMETQ.Spatial.Identity;' not in s:
     s = s.replace('using NOTEMETQ.Shell.Render;', 'using NOTEMETQ.Shell.Render;\nusing NOTEMETQ.Spatial.Identity;', 1)
+if 'using Screen = NOTEMETQ.Shell.Screen;' not in s:
+    s = s.replace('using NOTEMETQ.Shell;', 'using NOTEMETQ.Shell;\nusing Screen = NOTEMETQ.Shell.Screen;', 1)
 old_main = '''    public static int Main(string[] args)
     {
         if (args.Any(a => !a.StartsWith('-'))) AttachConsole(-1);
