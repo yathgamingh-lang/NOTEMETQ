@@ -81,4 +81,11 @@ if "PerformanceProfile.Apply();" not in app_text:
     )
 if "using NOTEMETQ.Spatial.Performance;" not in app_text or "PerformanceProfile.Apply();" not in app_text:
     raise SystemExit("Adaptive performance startup hook could not be applied safely.")
+app_text = app_text.replace(
+    "Priority = ThreadPriority.AboveNormal",
+    'Priority = PerformanceProfile.Current == "low" ? ThreadPriority.Normal : ThreadPriority.AboveNormal',
+    1
+)
+if "PerformanceProfile.Current == \"low\" ? ThreadPriority.Normal" not in app_text:
+    raise SystemExit("Adaptive render-thread priority could not be applied safely.")
 app.write_text(app_text, encoding="utf-8")
