@@ -63,7 +63,14 @@ async function studioApi(req, res, url) {
     if (url.pathname === "/api/studio/v0/chats" && req.method === "POST") {
       const body = await readJson(req);
       if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 30000) return sendJson(res, 400, { message: "Provide a project prompt between 1 and 30,000 characters." });
-      const result = await v0Request("/chats", "POST", { message: body.message, title: typeof body.title === "string" ? body.title.slice(0, 100) : "NOTEMETQ Studio project", privacy: "private", modelConfiguration: { modelId: "v0-pro" }, credentialAccess: { github: true, vercel: true } });
+      const result = await v0Request("/chats/async", "POST", { message: body.message, title: typeof body.title === "string" ? body.title.slice(0, 100) : "NOTEMETQ Studio project", privacy: "private", modelConfiguration: { modelId: "v0-pro" }, credentialAccess: { github: true, vercel: true } });
+      return sendJson(res, result.status, result.data);
+    }
+    const v0MessageMatch = url.pathname.match(/^\/api\/studio\/v0\/chats\/([^/]+)\/messages\/([^/]+)$/);
+    if (v0MessageMatch && req.method === "GET") {
+      const chatId = encodeURIComponent(decodeURIComponent(v0MessageMatch[1]));
+      const messageId = encodeURIComponent(decodeURIComponent(v0MessageMatch[2]));
+      const result = await v0Request("/chats/" + chatId + "/messages/" + messageId);
       return sendJson(res, result.status, result.data);
     }
     const v0Match = url.pathname.match(/^\/api\/studio\/v0\/chats\/([^/]+)(?:\/(messages|deploy|files|url))?$/);
@@ -73,7 +80,7 @@ async function studioApi(req, res, url) {
       if (action === "messages" && req.method === "POST") {
         const body = await readJson(req);
         if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 30000) return sendJson(res, 400, { message: "Provide a follow-up message between 1 and 30,000 characters." });
-        const result = await v0Request("/chats/" + chatId + "/messages", "POST", { message: body.message });
+        const result = await v0Request("/chats/" + chatId + "/messages/async", "POST", { message: body.message });
         return sendJson(res, result.status, result.data);
       }
       if (action === "deploy" && req.method === "POST") {
