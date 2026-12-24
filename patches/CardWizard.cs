@@ -24,7 +24,7 @@ public sealed class IdentityCard
 /// <summary>Runs once for each Windows user. The card stays local; its QR carries the shareable card data.</summary>
 public static class CardWizard
 {
-    public const string Website = "https://notemetq.onrender.com/";
+    public const string Website = "https://notemetq-portal.onrender.com/";
     static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOTEMETQ");
     public static string CardFile => Path.Combine(Folder, "identity-card.json");
 
