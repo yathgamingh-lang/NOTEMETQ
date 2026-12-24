@@ -1,0 +1,1 @@
+The source archive is extracted by the GitHub Actions runner. No local extraction is required.
