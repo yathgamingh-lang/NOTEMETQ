@@ -30,6 +30,14 @@ const server = createServer(async (req, res) => {
     return res.end(JSON.stringify({ product: 'NOTEMETQ', version: '0.9.0', repository: 'https://github.com/yathgamingh-lang/NOTEMETQ', releases: 'https://github.com/yathgamingh-lang/NOTEMETQ/releases' }));
   }
 
+  // Keep the legacy sleeping web-service URL as a compatibility redirect.
+  // The new static-site CDN serves the website without free-instance cold starts.
+  if (!url.pathname.startsWith('/api/')) {
+    const destination = 'https://notemetq-portal.onrender.com' + url.pathname + url.search;
+    res.writeHead(302, { location: destination, 'cache-control': 'no-store' });
+    return res.end();
+  }
+
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
   catch { res.writeHead(400); return res.end('Bad request'); }
