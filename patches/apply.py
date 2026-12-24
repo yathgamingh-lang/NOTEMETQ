@@ -89,3 +89,36 @@ app_text = app_text.replace(
 if "PerformanceProfile.Current == \"low\" ? ThreadPriority.Normal" not in app_text:
     raise SystemExit("Adaptive render-thread priority could not be applied safely.")
 app.write_text(app_text, encoding="utf-8")
+
+ 
+# Conservative low-PC rendering and core recovery.
+def patch_once(path, old, new):
+    target = root / path
+    source = target.read_text(encoding="utf-8")
+    if old not in source:
+        raise SystemExit(f"Expected performance section not found: {path}: {old[:90]!r}")
+    target.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "using NOTEMETQ.Shell.Render;", "using NOTEMETQ.Shell.Render;\nusing NOTEMETQ.Spatial.Performance;")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "readonly ID3D11Texture2D _ms, _hdr, _zt;", "readonly ID3D11Texture2D _ms, _hdr, _zt; readonly int _rw, _rh, _samples;")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "W = w; H = h; D3D11.D3D11CreateDevice", 'W = w; H = h; var low = PerformanceProfile.Current == "low"; _rw = low ? Math.Max(640, (int)(w * .62f)) : w; _rh = low ? Math.Max(360, (int)(h * .62f)) : h; _samples = low ? 1 : 4; Bloom = low ? 0f : .85f; D3D11.D3D11CreateDevice')
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "MultisampleEnable = true, DepthClipEnable = false", "MultisampleEnable = _samples > 1, DepthClipEnable = false")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "_ms = Tex(w, h, Format.R16G16B16A16_Float, 4, BindFlags.RenderTarget);", "_ms = Tex(_rw, _rh, Format.R16G16B16A16_Float, _samples, BindFlags.RenderTarget);")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "_zt = Tex(w, h, Format.D32_Float, 4, BindFlags.DepthStencil);", "_zt = Tex(_rw, _rh, Format.D32_Float, _samples, BindFlags.DepthStencil);")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "_hdr = Tex(w, h, Format.R16G16B16A16_Float, 1, BindFlags.RenderTarget | BindFlags.ShaderResource);", "_hdr = Tex(_rw, _rh, Format.R16G16B16A16_Float, 1, BindFlags.RenderTarget | BindFlags.ShaderResource);")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "_mip = [.. Enumerable.Range(1, 5).Select(i => { var t = Tex(w >> i, h >> i, Format.R11G11B10_Float, 1, BindFlags.RenderTarget | BindFlags.ShaderResource); return (t, D.CreateRenderTargetView(t), D.CreateShaderResourceView(t), w >> i, h >> i); })];", "_mip = [.. Enumerable.Range(1, low ? 3 : 5).Select(i => { var mw = Math.Max(1, _rw >> i); var mh = Math.Max(1, _rh >> i); var t = Tex(mw, mh, Format.R11G11B10_Float, 1, BindFlags.RenderTarget | BindFlags.ShaderResource); return (t, D.CreateRenderTargetView(t), D.CreateShaderResourceView(t), mw, mh); })];")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "_c.RSSetViewport(0, 0, W, H);", "_c.RSSetViewport(0, 0, _rw, _rh);")
+patch_once("src/NOTEMETQ.Spatial/Engine.cs", "_c.ResolveSubresource(_hdr, 0, _ms, 0, Format.R16G16B16A16_Float);", "if (_samples > 1) _c.ResolveSubresource(_hdr, 0, _ms, 0, Format.R16G16B16A16_Float); else _c.CopyResource(_hdr, _ms);")
+
+patch_once("src/NOTEMETQ.Spatial/App.cs", "await Task.Delay(450); n++;", 'await Task.Delay(PerformanceProfile.Current == "low" ? 1000 : 450); n++;')
+patch_once("src/NOTEMETQ.Spatial/App.cs", "if (!_unseen && rects.Length > 0 && rects.Length == ids.Length)", 'if (!_unseen && rects.Length > 0 && rects.Length == ids.Length && (PerformanceProfile.Current != "low" || n % 4 == 0))')
+old = '''var exe = Path.Combine(AppContext.BaseDirectory, "NOTEMETQCore.exe"); if (!File.Exists(exe)) exe = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "app", "NOTEMETQCore.exe")); if (!File.Exists(exe) || Environment.GetEnvironmentVariable("NOTEMETQ_NO_SPAWN") != null) return;
+        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) }); Log.Info("started the core"); } catch (Exception e) { Log.Error("start core", e); }'''
+new = '''var exe = Path.Combine(AppContext.BaseDirectory, "NOTEMETQCore.exe"); if (!File.Exists(exe)) exe = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "app", "NOTEMETQCore.exe")); if (Environment.GetEnvironmentVariable("NOTEMETQ_NO_SPAWN") != null) return;
+        if (!File.Exists(exe)) { Log.Error("start core", new FileNotFoundException("NOTEMETQCore.exe was not found beside the installed app.", exe)); return; }
+        try { foreach (var running in Process.GetProcessesByName("NOTEMETQCore")) { using (running) if (!running.HasExited) return; } Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) }); Log.Info("started the core"); } catch (Exception e) { Log.Error("start core", e); }'''
+patch_once("src/NOTEMETQ.Spatial/App.cs", old, new)
+
+patch_once("src/NOTEMETQ.Core/Wire/Pipe.cs", "if (!IsConnected) { try { await Connect(1500); miss = 0; } catch (Exception) { if (miss++ % 20 == 1) whenMissing?.Invoke(); } }", "if (!IsConnected) { try { await Connect(1500); miss = 0; } catch (Exception) { miss++; if (miss == 1 || miss % 8 == 0) whenMissing?.Invoke(); } }")
+patch_once("src/NOTEMETQ.Core/Wire/Pipe.cs", "return await t.Task.WaitAsync(TimeSpan.FromMilliseconds(ms));", "try { return await t.Task.WaitAsync(TimeSpan.FromMilliseconds(ms)); } catch { _wait.TryRemove(id, out _); throw; }")
+print("Applied low-resource rendering, reduced sensor polling, and core auto-recovery patches.")

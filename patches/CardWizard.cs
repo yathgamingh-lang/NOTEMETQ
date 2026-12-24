@@ -81,19 +81,19 @@ sealed class CardWizardWindow : Form
 
     public CardWizardWindow()
     {
-        Text = "Create your NOTEMETQ identity card"; ClientSize = new Size(1060, 740); MinimumSize = new Size(980, 700); BackColor = Ground; ForeColor = White; Font = new Font("Segoe UI", 10); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+        Text = "Create your NOTEMETQ identity card"; ClientSize = new Size(920, 640); MinimumSize = new Size(900, 620); BackColor = Ground; ForeColor = White; Font = new Font("Segoe UI", 10); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
         _name.MaxLength = 48; _hobby.MaxLength = 40; _school.MaxLength = 50;
         _zodiac.Items.AddRange(["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"]); _zodiac.SelectedIndex = 0;
-        var header = new WinPanel { Dock = DockStyle.Top, Height = 104, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(header);
-        var logo = new Label { Text = "N", Left = 34, Top = 25, Width = 46, Height = 46, TextAlign = ContentAlignment.MiddleCenter, BackColor = Cyan, ForeColor = Ground, Font = new Font("Segoe UI", 24, FontStyle.Bold) }; header.Controls.Add(logo);
-        header.Controls.Add(new Label { Text = "NOTEMETQ  /  PERSONAL IDENTITY", Left = 96, Top = 25, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 9, FontStyle.Bold) });
-        header.Controls.Add(new Label { Text = "Create your card", Left = 96, Top = 47, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
-        header.Controls.Add(new Label { Text = "DEVELOPER  YATHARTH SHRIVASTAVA (NOTEMETQ)     ·     ORGANIZATION  NOTQSHO", Left = 530, Top = 46, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8) });
-        _front.SetBounds(28, 122, 1004, 520); _reverse.SetBounds(28, 122, 1004, 520); Controls.Add(_front); Controls.Add(_reverse);
+        var header = new WinPanel { Dock = DockStyle.Top, Height = 82, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(header);
+        var logo = new Label { Text = "N", Left = 24, Top = 18, Width = 42, Height = 42, TextAlign = ContentAlignment.MiddleCenter, BackColor = Cyan, ForeColor = Ground, Font = new Font("Segoe UI", 21, FontStyle.Bold) }; header.Controls.Add(logo);
+        header.Controls.Add(new Label { Text = "NOTEMETQ  /  PERSONAL IDENTITY", Left = 82, Top = 16, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 9, FontStyle.Bold) });
+        header.Controls.Add(new Label { Text = "Create your card", Left = 82, Top = 38, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
+        header.Controls.Add(new Label { Text = "DEVELOPER  YATHARTH SHRIVASTAVA (NOTEMETQ)     ·     ORGANIZATION  NOTQSHO", Left = 470, Top = 38, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8) });
+        _front.SetBounds(20, 96, 880, 440); _reverse.SetBounds(20, 96, 880, 440); Controls.Add(_front); Controls.Add(_reverse);
         BuildFront(); BuildBack();
-        var footer = new WinPanel { Dock = DockStyle.Bottom, Height = 78, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(footer);
-        _step.SetBounds(34, 29, 360, 22); footer.Controls.Add(_step);
-        _back.SetBounds(470, 19, 105, 42); _next.SetBounds(708, 19, 150, 42); _print.SetBounds(590, 19, 125, 42); _finish.SetBounds(730, 19, 270, 42);
+        var footer = new WinPanel { Dock = DockStyle.Bottom, Height = 66, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(footer);
+        _step.SetBounds(26, 22, 340, 22); footer.Controls.Add(_step);
+        _back.SetBounds(400, 13, 82, 38); _next.SetBounds(610, 13, 130, 38); _print.SetBounds(500, 13, 104, 38); _finish.SetBounds(748, 13, 150, 38);
         footer.Controls.AddRange([_back, _next, _print, _finish]);
         _back.Click += (_, _) => ShowPage(0); _next.Click += (_, _) => { if (ValidateFront()) { MakeCard(); ShowPage(1); } }; _print.Click += (_, _) => PrintCard(); _finish.Click += (_, _) => SaveAndFinish();
         _signature.Changed += (_, _) => RefreshQr();
@@ -105,12 +105,12 @@ sealed class CardWizardWindow : Form
     static Button ButtonOf(string text, bool primary) => new() { Text = text, FlatStyle = FlatStyle.Flat, BackColor = primary ? Cyan : PanelInk, ForeColor = primary ? Ground : White, Font = new Font("Segoe UI", 10, FontStyle.Bold), Cursor = Cursors.Hand, Height = 40 };
     void BuildFront()
     {
-        _front.Controls.Add(new Label { Text = "The front of your card", Left = 28, Top = 16, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
-        _front.Controls.Add(new Label { Text = "Add the details you want to appear on your personal card.", Left = 30, Top = 52, AutoSize = true, ForeColor = Muted });
-        AddField(_front, "FULL NAME", _name, 30, 112, 430); AddField(_front, "AGE", _age, 30, 194, 190); AddField(_front, "HOBBY", _hobby, 30, 276, 430); AddField(_front, "SCHOOL / INSTITUTION", _school, 30, 358, 430); AddField(_front, "ZODIAC SIGN", _zodiac, 30, 440, 250);
-        _preview.SetBounds(520, 130, 440, 260); _front.Controls.Add(_preview);
-        _front.Controls.Add(new Label { Text = "LIVE CARD PREVIEW", Left = 520, Top = 102, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 8, FontStyle.Bold) });
-        _front.Controls.Add(new Label { Text = "Your details are saved on this PC. The QR on the back shares the card details with anyone who scans it.", Left = 520, Top = 414, Width = 430, Height = 58, ForeColor = Muted, Font = new Font("Segoe UI", 9) });
+        _front.Controls.Add(new Label { Text = "The front of your card", Left = 26, Top = 12, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
+        _front.Controls.Add(new Label { Text = "Add the details you want to appear on your personal card.", Left = 26, Top = 42, AutoSize = true, ForeColor = Muted });
+        AddField(_front, "FULL NAME", _name, 26, 88, 350); AddField(_front, "AGE", _age, 26, 154, 160); AddField(_front, "HOBBY", _hobby, 26, 220, 350); AddField(_front, "SCHOOL / INSTITUTION", _school, 26, 286, 350); AddField(_front, "ZODIAC SIGN", _zodiac, 26, 352, 220);
+        _preview.SetBounds(430, 110, 420, 250); _front.Controls.Add(_preview);
+        _front.Controls.Add(new Label { Text = "LIVE CARD PREVIEW", Left = 430, Top = 82, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 8, FontStyle.Bold) });
+        _front.Controls.Add(new Label { Text = "Your details are saved on this PC. The QR on the back shares the card details with anyone who scans it.", Left = 430, Top = 378, Width = 420, Height = 44, ForeColor = Muted, Font = new Font("Segoe UI", 9) });
     }
     static void AddField(Control parent, string title, Control field, int x, int y, int width)
     {
@@ -119,15 +119,15 @@ sealed class CardWizardWindow : Form
     }
     void BuildBack()
     {
-        _reverse.Controls.Add(new Label { Text = "The back of your card", Left = 28, Top = 16, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
+        _reverse.Controls.Add(new Label { Text = "The back of your card", Left = 26, Top = 12, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
         _reverse.Controls.Add(new Label { Text = "Draw your signature below. Your QR opens your digital card on the NOTEMETQ website.", Left = 30, Top = 52, AutoSize = true, ForeColor = Muted });
         _reverse.Controls.Add(new Label { Text = "YOUR SIGNATURE", Left = 30, Top = 104, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 8, FontStyle.Bold) });
-        _signature.SetBounds(30, 130, 430, 168); _reverse.Controls.Add(_signature);
-        var clear = ButtonOf("Clear signature", false); clear.SetBounds(30, 310, 150, 36); clear.Click += (_, _) => _signature.ClearSignature(); _reverse.Controls.Add(clear);
-        _reverse.Controls.Add(new Label { Text = "SCAN TO VIEW YOUR DIGITAL CARD", Left = 545, Top = 104, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 8, FontStyle.Bold) });
-        _qr.SetBounds(545, 130, 210, 210); _reverse.Controls.Add(_qr);
-        _reverse.Controls.Add(new Label { Text = "NOTEMETQ.ONRENDER.COM", Left = 545, Top = 352, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 9, FontStyle.Bold) });
-        _reverse.Controls.Add(new Label { Text = "The QR contains your card details and signature. Anyone with the QR or link can view them. No card data is uploaded by the app.", Left = 545, Top = 382, Width = 390, Height = 64, ForeColor = Muted, Font = new Font("Segoe UI", 9) });
+        _signature.SetBounds(26, 116, 370, 148); _reverse.Controls.Add(_signature);
+        var clear = ButtonOf("Clear signature", false); clear.SetBounds(26, 278, 138, 34); clear.Click += (_, _) => _signature.ClearSignature(); _reverse.Controls.Add(clear);
+        _reverse.Controls.Add(new Label { Text = "SCAN TO VIEW YOUR DIGITAL CARD", Left = 510, Top = 88, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 8, FontStyle.Bold) });
+        _qr.SetBounds(510, 116, 180, 180); _reverse.Controls.Add(_qr);
+        _reverse.Controls.Add(new Label { Text = "NOTEMETQ.ONRENDER.COM", Left = 510, Top = 306, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 9, FontStyle.Bold) });
+        _reverse.Controls.Add(new Label { Text = "The QR contains your card details and signature. Anyone with the QR or link can view them. No card data is uploaded by the app.", Left = 510, Top = 334, Width = 330, Height = 64, ForeColor = Muted, Font = new Font("Segoe UI", 9) });
     }
 
     bool ValidateFront()
@@ -233,7 +233,7 @@ sealed class CardPreview : WinPanel
     public CardPreview() { DoubleBuffered = true; BackColor = Color.FromArgb(12, 17, 27); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        base.OnPaint(e); var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; var r = new Rectangle(8, 8, Width - 16, Height - 16); using var path = new GraphicsPath(); path.AddArc(r.X, r.Y, 26, 26, 180, 90); path.AddArc(r.Right - 26, r.Y, 26, 26, 270, 90); path.AddArc(r.Right - 26, r.Bottom - 26, 26, 26, 0, 90); path.AddArc(r.X, r.Bottom - 26, 26, 26, 90, 90); path.CloseFigure(); using var bg = new LinearGradientBrush(r, Color.FromArgb(17, 31, 47), Color.FromArgb(32, 22, 53), 25); g.FillPath(bg, path); using var pen = new Pen(Color.FromArgb(100, 100, 224, 255), 1.4f); g.DrawPath(pen, path);
+        base.OnPaint(e); var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; var r = new Rectangle(8, 8, Width - 16, Height - 16); using var path = new GraphicsPath(); const int radius = 20; path.AddArc(r.X, r.Y, radius, radius, 180, 90); path.AddArc(r.Right - radius, r.Y, radius, radius, 270, 90); path.AddArc(r.Right - radius, r.Bottom - radius, radius, radius, 0, 90); path.AddArc(r.X, r.Bottom - radius, radius, radius, 90, 90); path.CloseFigure(); using var bg = new LinearGradientBrush(r, Color.FromArgb(17, 31, 47), Color.FromArgb(32, 22, 53), 25); g.FillPath(bg, path); using var pen = new Pen(Color.FromArgb(100, 100, 224, 255), 1.4f); g.DrawPath(pen, path);
         using var logo = new SolidBrush(Color.FromArgb(100, 224, 255)); using var title = new Font("Segoe UI", 12, FontStyle.Bold); using var micro = new Font("Segoe UI", 7, FontStyle.Bold); using var main = new Font("Segoe UI Semibold", 18); using var body = new Font("Segoe UI", 9); using var white = new SolidBrush(Color.White); using var muted = new SolidBrush(Color.FromArgb(175, 190, 210));
         g.DrawString("NOTEMETQ", title, white, 24, 22); g.DrawString("NOTQSHO  /  PERSONAL ID", micro, logo, 24, 48); var c = Card; g.DrawString(c?.Name ?? "YOUR NAME", main, white, 24, 92); g.DrawString($"AGE  {c?.Age.ToString() ?? "—"}       ZODIAC  {c?.Zodiac ?? "—"}", body, muted, 24, 132); g.DrawString("HOBBY  " + (c?.Hobby ?? "Your hobby"), body, muted, 24, 160); g.DrawString("SCHOOL  " + (c?.School ?? "Your school"), body, muted, 24, 188); g.DrawString("DEVELOPER  YATHARTH SHRIVASTAVA", micro, muted, 24, 222);
     }
