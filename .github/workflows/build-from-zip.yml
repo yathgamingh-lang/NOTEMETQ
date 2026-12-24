@@ -26,7 +26,7 @@ jobs:
         shell: bash
         working-directory: source/NOTEMETQ
         run: |
-          for p in src/NOTEMETQ.Service src/NOTEMQ.Cli src/NOTEMETQ.Control src/NOTEMETQ.Spatial tests/NOTEMETQ.Tests; do
+          for p in src/NOTEMETQ.Service src/NOTEMETQ.Cli src/NOTEMETQ.Control src/NOTEMETQ.Spatial tests/NOTEMETQ.Tests; do
             if [ ! -d "$p" ]; then echo "Missing project: $p"; exit 1; fi
             dotnet build "$p" -c Release --nologo -v q || exit 1
           done
