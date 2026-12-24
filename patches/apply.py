@@ -155,6 +155,11 @@ patch_once(
 )
 patch_once(
     "src/NOTEMETQ.Control/Setup.cs",
-    '        Put(Row("Use of this PC", "Eco returns the graphics card quickly. Performance keeps the model loaded. Games and recordings always get the graphics card back.", Pick("Use of this PC", [("eco", "Eco"), ("balanced", "Balanced"), ("performance", "Performance")], V("profile", "balanced"), Keep("profile"))), Row("Free the graphics card after", "Minutes without use. Empty follows the choice above.", Field("Free the graphics card after", V("mind.release', 
-    '        Put(Row("Use of this PC", "Eco returns the graphics card quickly. Performance keeps the model loaded. Games and recordings always get the graphics card back.", Pick("Use of this PC", [("eco", "Eco"), ("balanced", "Balanced"), ("performance", "Performance")], V("profile", "balanced"), Keep("profile"))), Row("Free the graphics card after", "Minutes without use. Empty follows the choice above.", Field("Free the graphics card after", V("mind.release'
+    '        Put(Row("Use of this PC"',
+    '        Put(Row("Visual performance", "Low mode uses reduced render resolution, single-sample graphics and no bloom. Restart after changing.", Pick("Visual performance", [("auto", "Automatic"), ("low", "Low PC"), ("balanced", "Balanced"), ("high", "High quality")], VisualMode(), SaveVisualMode)));' + "\n        Put(Row(\"Use of this PC\""
+)
+patch_once(
+    "src/NOTEMETQ.Control/Setup.cs",
+    'Row("Your data", "Memory, tasks, keys and logs. It stays on this PC.",',
+    'Row("Coding Studio", "Create websites, Windows and Android projects, export ZIPs and build with GitHub Actions.", Do("Open Studio", () => { Web("https://notemetq-portal.onrender.com/studio.html"); return Task.CompletedTask; })), Row("Your data", "Memory, tasks, keys and logs. It stays on this PC.",'
 )
