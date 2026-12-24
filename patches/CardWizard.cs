@@ -84,14 +84,14 @@ sealed class CardWizardWindow : Form
         Text = "Create your NOTEMETQ identity card"; ClientSize = new Size(1060, 740); MinimumSize = new Size(980, 700); BackColor = Ground; ForeColor = White; Font = new Font("Segoe UI", 10); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
         _name.MaxLength = 48; _hobby.MaxLength = 40; _school.MaxLength = 50;
         _zodiac.Items.AddRange(["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"]); _zodiac.SelectedIndex = 0;
-        var header = new Panel { Dock = DockStyle.Top, Height = 104, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(header);
+        var header = new WinPanel { Dock = DockStyle.Top, Height = 104, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(header);
         var logo = new Label { Text = "N", Left = 34, Top = 25, Width = 46, Height = 46, TextAlign = ContentAlignment.MiddleCenter, BackColor = Cyan, ForeColor = Ground, Font = new Font("Segoe UI", 24, FontStyle.Bold) }; header.Controls.Add(logo);
         header.Controls.Add(new Label { Text = "NOTEMETQ  /  PERSONAL IDENTITY", Left = 96, Top = 25, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 9, FontStyle.Bold) });
         header.Controls.Add(new Label { Text = "Create your card", Left = 96, Top = 47, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
         header.Controls.Add(new Label { Text = "DEVELOPER  YATHARTH SHRIVASTAVA (NOTEMETQ)     ·     ORGANIZATION  NOTQSHO", Left = 530, Top = 46, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8) });
         _front.SetBounds(28, 122, 1004, 520); _reverse.SetBounds(28, 122, 1004, 520); Controls.Add(_front); Controls.Add(_reverse);
         BuildFront(); BuildBack();
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 78, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(footer);
+        var footer = new WinPanel { Dock = DockStyle.Bottom, Height = 78, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(footer);
         _step.SetBounds(34, 29, 360, 22); footer.Controls.Add(_step);
         _back.SetBounds(470, 19, 105, 42); _next.SetBounds(708, 19, 150, 42); _print.SetBounds(590, 19, 125, 42); _finish.SetBounds(730, 19, 270, 42);
         footer.Controls.AddRange([_back, _next, _print, _finish]);
@@ -228,6 +228,7 @@ sealed class SignaturePad : WinPanel
 
 sealed class CardPreview : WinPanel
 {
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public IdentityCard? Card { get; set; }
     public CardPreview() { DoubleBuffered = true; BackColor = Color.FromArgb(12, 17, 27); }
     protected override void OnPaint(PaintEventArgs e)
