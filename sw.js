@@ -1,5 +1,5 @@
-const CACHE = "notemetq-shell-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/icons/notemetq.svg"];
+const CACHE = "notemetq-shell-v2";
+const SHELL = ["/", "/manifest.webmanifest", "/icons/notemetq.svg", "/onekey.html"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
