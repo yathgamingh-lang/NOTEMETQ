@@ -7,7 +7,7 @@ on:
       - '.github/workflows/android.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -26,10 +26,19 @@ jobs:
       - name: Build Android APK
         working-directory: android
         run: gradle assembleDebug --no-daemon --stacktrace
-      - name: Upload Android APK
+      - name: Rename APK for release
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/NOTEMETQ-Android-0.9.0.apk
+      - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NOTEMETQ-Android-0.9.0
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/NOTEMETQ-Android-0.9.0.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Attach APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.9.0
+          files: android/app/build/outputs/apk/debug/NOTEMETQ-Android-0.9.0.apk
+          fail_on_unmatched_files: true
+          make_latest: false
