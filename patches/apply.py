@@ -72,11 +72,11 @@ shutil.copy2(performance_source, performance_target)
 app = root / "src/NOTEMETQ.Spatial/App.cs"
 app_text = app.read_text(encoding="utf-8")
 if "using NOTEMETQ.Spatial.Performance;" not in app_text:
-    app_text = app_text.replace("using NOTEMETQ.Spatial.Identity;", "using NOTEMETQ.Spatial.Identity;\\nusing NOTEMETQ.Spatial.Performance;", 1)
+    app_text = app_text.replace("using NOTEMETQ.Spatial.Identity;", "using NOTEMETQ.Spatial.Identity;\nusing NOTEMETQ.Spatial.Performance;", 1)
 if "PerformanceProfile.Apply();" not in app_text:
     app_text = app_text.replace(
         "if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;",
-        "PerformanceProfile.Apply();\\n            if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;",
+        "PerformanceProfile.Apply();\n            if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;",
         1
     )
 app.write_text(app_text, encoding="utf-8")
