@@ -79,4 +79,6 @@ if "PerformanceProfile.Apply();" not in app_text:
         "PerformanceProfile.Apply();\n            if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;",
         1
     )
+if "using NOTEMETQ.Spatial.Performance;" not in app_text or "PerformanceProfile.Apply();" not in app_text:
+    raise SystemExit("Adaptive performance startup hook could not be applied safely.")
 app.write_text(app_text, encoding="utf-8")
