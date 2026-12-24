@@ -1,0 +1,41 @@
+name: Validate NOTEMETQ website and Studio
+on:
+  push:
+    branches: [website]
+  pull_request:
+    branches: [website]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check server syntax
+        run: node --check server.mjs
+      - name: Extract and check Studio JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("studio.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline Studio script, found {len(scripts)}")
+          Path("/tmp/studio.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/studio.js
+      - name: Validate generated GitHub build workflow
+        run: |
+          node - <<'NODE'
+          const fs = require("fs");
+          const source = fs.readFileSync("studio.html", "utf8");
+          const start = source.indexOf("function workflowYaml(){");
+          const end = source.indexOf("\nasync function gh", start);
+          if (start < 0 || end < 0) throw new Error("workflowYaml function not found");
+          const getFunction = new Function(source.slice(start, end) + "; return workflowYaml;");
+          const yaml = getFunction()();
+          if (!yaml.includes("workflow_dispatch:") || !yaml.includes("windows-latest") || !yaml.includes("assembleDebug")) throw new Error("Generated build workflow is incomplete");
+          fs.writeFileSync("/tmp/notemetq-studio-build.yml", yaml);
+          NODE
