@@ -62,3 +62,21 @@ card_target = root / 'src/NOTEMETQ.Spatial/Identity/CardWizard.cs'
 card_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(Path('patches/CardWizard.cs'), card_target)
 print('Applied NOTEMETQ branding and first-launch card wizard patches.')
+
+# Apply adaptive runtime tuning to the Windows application.
+performance_source = Path("patches/PerformanceProfile.cs")
+performance_target = root / "src/NOTEMETQ.Spatial/Performance/PerformanceProfile.cs"
+performance_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(performance_source, performance_target)
+
+app = root / "src/NOTEMETQ.Spatial/App.cs"
+app_text = app.read_text(encoding="utf-8")
+if "using NOTEMETQ.Spatial.Performance;" not in app_text:
+    app_text = app_text.replace("using NOTEMETQ.Spatial.Identity;", "using NOTEMETQ.Spatial.Identity;\\nusing NOTEMETQ.Spatial.Performance;", 1)
+if "PerformanceProfile.Apply();" not in app_text:
+    app_text = app_text.replace(
+        "if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;",
+        "PerformanceProfile.Apply();\\n            if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;",
+        1
+    )
+app.write_text(app_text, encoding="utf-8")
