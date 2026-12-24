@@ -122,3 +122,39 @@ patch_once("src/NOTEMETQ.Spatial/App.cs", old, new)
 patch_once("src/NOTEMETQ.Core/Wire/Pipe.cs", "if (!IsConnected) { try { await Connect(1500); miss = 0; } catch (Exception) { if (miss++ % 20 == 1) whenMissing?.Invoke(); } }", "if (!IsConnected) { try { await Connect(1500); miss = 0; } catch (Exception) { miss++; if (miss == 1 || miss % 8 == 0) whenMissing?.Invoke(); } }")
 patch_once("src/NOTEMETQ.Core/Wire/Pipe.cs", "return await t.Task.WaitAsync(TimeSpan.FromMilliseconds(ms));", "try { return await t.Task.WaitAsync(TimeSpan.FromMilliseconds(ms)); } catch { _wait.TryRemove(id, out _); throw; }")
 print("Applied low-resource rendering, reduced sensor polling, and core auto-recovery patches.")
+
+
+# Expose the adaptive graphics profile in Settings and add a desktop Studio entry.
+patch_once(
+    "src/NOTEMETQ.Control/Setup.cs",
+    "    static string Gb(double n) => n >= 1e9 ? $\"{n / 1e9:0.0} GB\" : $\"{n / 1e6:0} MB\";",
+    """    static string Gb(double n) => n >= 1e9 ? $"{n / 1e9:0.0} GB" : $"{n / 1e6:0} MB";
+    static string VisualMode()
+    {
+        try
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOTEMETQ", "performance.json");
+            if (File.Exists(path))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                var mode = doc.RootElement.GetProperty("mode").GetString();
+                if (mode is "auto" or "low" or "balanced" or "high") return mode;
+            }
+        }
+        catch { }
+        return "auto";
+    }
+    static Task SaveVisualMode(string mode)
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOTEMETQ");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "performance.json"), JsonSerializer.Serialize(new { mode }));
+        Say?.Invoke("Saved. Restart NOTEMETQ to apply the graphics profile.");
+        return Task.CompletedTask;
+    }"""
+)
+patch_once(
+    "src/NOTEMETQ.Control/Setup.cs",
+    '        Put(Row("Use of this PC", "Eco returns the graphics card quickly. Performance keeps the model loaded. Games and recordings always get the graphics card back.", Pick("Use of this PC", [("eco", "Eco"), ("balanced", "Balanced"), ("performance", "Performance")], V("profile", "balanced"), Keep("profile"))), Row("Free the graphics card after", "Minutes without use. Empty follows the choice above.", Field("Free the graphics card after", V("mind.release', 
+    '        Put(Row("Use of this PC", "Eco returns the graphics card quickly. Performance keeps the model loaded. Games and recordings always get the graphics card back.", Pick("Use of this PC", [("eco", "Eco"), ("balanced", "Balanced"), ("performance", "Performance")], V("profile", "balanced"), Keep("profile"))), Row("Free the graphics card after", "Minutes without use. Empty follows the choice above.", Field("Free the graphics card after", V("mind.release'
+)
