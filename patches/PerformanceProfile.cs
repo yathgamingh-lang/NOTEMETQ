@@ -28,9 +28,9 @@ public static class PerformanceProfile
             GCSettings.LatencyMode = GCLatencyMode.Interactive;
 
             using var process = Process.GetCurrentProcess();
-            process.PriorityClass = mode == "low"
-                ? ProcessPriorityClass.BelowNormal
-                : ProcessPriorityClass.Normal;
+            // Keep interactive UI work at normal scheduling priority even in Low mode.
+            // Low mode saves GPU/CPU work by reducing rendering and polling instead.
+            process.PriorityClass = ProcessPriorityClass.Normal;
 
             // Keep the process responsive on machines with many cores, without
             // reserving extra worker threads on constrained PCs.
