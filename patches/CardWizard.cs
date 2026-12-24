@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using QRCoder;
 using System.Windows.Forms;
+using WinPanel = System.Windows.Forms.Panel;
 
 namespace NOTEMETQ.Spatial.Identity;
 
@@ -74,7 +75,7 @@ sealed class CardWizardWindow : Form
     readonly PictureBox _qr = new() { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
     readonly Label _step = new() { AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 9) };
     readonly Button _back = ButtonOf("Back", false), _next = ButtonOf("Continue", true), _print = ButtonOf("Print card", false), _finish = ButtonOf("Finish & open NOTEMETQ", true);
-    readonly Panel _front = new() { BackColor = Ground }, _reverse = new() { BackColor = Ground };
+    readonly WinPanel _front = new() { BackColor = Ground }, _reverse = new() { BackColor = Ground };
     readonly CardPreview _preview = new();
     IdentityCard? _card; string _shareUrl = ""; Bitmap? _qrBitmap; int _page; bool _saved;
 
@@ -200,7 +201,7 @@ sealed class CardWizardWindow : Form
     protected override void Dispose(bool disposing) { if (disposing) { _qrBitmap?.Dispose(); _qr.Image = null; } base.Dispose(disposing); }
 }
 
-sealed class SignaturePad : Panel
+sealed class SignaturePad : WinPanel
 {
     readonly List<List<Point>> _strokes = [];
     bool _drawing;
@@ -225,7 +226,7 @@ sealed class SignaturePad : Panel
     static double Distance(Point a, Point b) { var x = a.X - b.X; var y = a.Y - b.Y; return Math.Sqrt(x * x + y * y); }
 }
 
-sealed class CardPreview : Panel
+sealed class CardPreview : WinPanel
 {
     public IdentityCard? Card { get; set; }
     public CardPreview() { DoubleBuffered = true; BackColor = Color.FromArgb(12, 17, 27); }
