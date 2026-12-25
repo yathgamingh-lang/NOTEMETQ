@@ -93,7 +93,7 @@ async function main(){
    else if(cmd==='build'){if(!arg){console.log('Usage: build <what to build>');continue;}messages.push({role:'user',content:'Help build this software task. Provide a clear implementation and complete source files where appropriate. Task: '+arg});}
    else messages.push({role:'user',content:task});
    console.log(paint('Thinking with '+config.model+' via your local FreeLLMAPI…',C.dim));last=await llm(config,messages,config.model);console.log('\n'+last);
-    if(cmd==='edit'||cmd==='create'){const fileName=arg.split(' ')[0];const file=safeTarget(fileName);const clean=last.replace(/^\\s*\x60\x60\x60(?:[a-zA-Z0-9_-]+)?\\s*\\n/,'').replace(/\\n\x60\x60\x60\\s*$/,'');await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,clean,'utf8');console.log(paint('Updated '+fileName,C.green));}
+    if(cmd==='edit'||cmd==='create'){const fileName=arg.split(' ')[0];const file=safeTarget(fileName);const fence=String.fromCharCode(96).repeat(3);const clean=last.replace(new RegExp('^\\s*'+fence+'[^\\n]*\\n'),'').replace(new RegExp('\\n'+fence+'\\s*$'),'');await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,clean,'utf8');console.log(paint('Updated '+fileName,C.green));}
   }catch(e){console.log(paint('Error: '+e.message,C.red));}
  }
  rl.close();console.log('NOTEMETQ Terminal closed.');
