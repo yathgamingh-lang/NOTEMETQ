@@ -45,8 +45,8 @@ public sealed class CircleSelectionWindow : Form
         if (r.Width < 1 || r.Height < 1) return;
         using var fill = new SolidBrush(Color.FromArgb(38, 104, 232, 255));
         using var pen = new Pen(Color.FromArgb(245, 104, 232, 255), 2.5f);
-        e.Graphics.FillRectangle(fill, r);
-        e.Graphics.DrawRectangle(pen, r);
+        e.Graphics.FillEllipse(fill, r);
+        e.Graphics.DrawEllipse(pen, r);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
