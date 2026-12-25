@@ -346,3 +346,20 @@ patch_once(
     'Keys("Ctrl+Alt+H", "Open or close the cockpit.")',
     'Keys("Ctrl+Alt+H", "Open or close the cockpit."), Keys("Ctrl+Alt+S", "Circle a screen area and ask NOTEMETQ to search its text.")'
 )
+
+# Make fatal startup errors visible to the owner, with the exact per-user log path.
+patch_once(
+    "src/NOTEMETQ.Spatial/App.cs",
+    '        catch (Exception e) { Log.Error("fatal", e); return 1; }',
+    '''        catch (Exception e)
+        {
+            Log.Error("fatal", e);
+            try
+            {
+                var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOTEMETQ", "Logs", "spatial.log");
+                System.Windows.Forms.MessageBox.Show("NOTEMETQ could not start.\\n\\n" + e.Message + "\\n\\nStartup details: " + log, "NOTEMETQ startup error", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            }
+            catch { }
+            return 1;
+        }'''
+)
