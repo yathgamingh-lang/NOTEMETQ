@@ -336,3 +336,8 @@ patch_once(
         await Call("settings.set", new { key = "cloud.provider", value = id }); await Call("settings.set", new { key = "mind.cloud", value = "true" });'''
 )
 print("Configured the local OpenAI-compatible gateway URL and automatic model name; credentials remain in Windows DPAPI storage.")
+patch_once(
+    "src/NOTEMETQ.Service/Cloud.cs",
+    'Here(s.Get("cloud.url", ""))',
+    'Here(s.Get("cloud.url", "http://127.0.0.1:31415/v1"))'
+)
