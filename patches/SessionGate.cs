@@ -21,7 +21,7 @@ public static class SessionGate
     static string SessionFile => Path.Combine(Folder, "desktop-session.bin");
     static string DeviceFile => Path.Combine(Folder, "device-id.txt");
 
-    sealed record SavedSession(string Token, string DeviceId, DateTimeOffset ExpiresAt);
+    sealed record SavedSession(string Token, string DeviceId, DateTimeOffset ExpiresAt, DateTimeOffset LastValidatedAt);
 
     public static bool EnsureAuthenticated()
     {
@@ -30,8 +30,8 @@ public static class SessionGate
         if (saved != null && saved.DeviceId == device && saved.ExpiresAt > DateTimeOffset.UtcNow)
         {
             var state = Validate(saved, device);
-            if (state == true) return true;
-            if (state == null) return true; // The website may be sleeping or the PC may be offline.
+            if (state == true) { Save(saved with { LastValidatedAt = DateTimeOffset.UtcNow }); return true; }
+            if (state == null && DateTimeOffset.UtcNow - saved.LastValidatedAt <= TimeSpan.FromDays(7)) return true; // Allow a short offline grace period, but don't ignore revocation forever.
             DeleteSession();
         }
         else if (saved != null) DeleteSession();
@@ -113,7 +113,7 @@ public static class SessionGate
         var token = doc.RootElement.GetProperty("token").GetString();
         var expiry = doc.RootElement.GetProperty("expiresAt").GetDateTimeOffset();
         if (string.IsNullOrWhiteSpace(token) || expiry <= DateTimeOffset.UtcNow) throw new InvalidDataException("The server returned an invalid session.");
-        Save(new SavedSession(token, deviceId, expiry));
+        Save(new SavedSession(token, deviceId, expiry, DateTimeOffset.UtcNow));
     }
 
     sealed class SessionCodeWindow : Form
