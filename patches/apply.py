@@ -225,3 +225,76 @@ if old_gate not in app_text:
 app_text = app_text.replace(old_gate, new_gate, 1)
 app.write_text(app_text, encoding="utf-8")
 print("Applied website session-code login and DPAPI-protected desktop session storage.")
+
+# Circle to Search: drag-select a screen region, OCR it locally, then ask NOTEMETQ to identify or research it.
+circle_source = Path("patches/CircleSelectionWindow.cs")
+circle_target = root / "src/NOTEMETQ.Spatial/CircleSelectionWindow.cs"
+shutil.copy2(circle_source, circle_target)
+
+patch_once(
+    "src/NOTEMETQ.Spatial/App.cs",
+    'static readonly (int Id, uint Vk, string Name)[] Keys = [(1, \'V\', "V"), (2, \'X\', "X"), (3, \'P\', "P"), (4, \'Y\', "Y"), (5, \'N\', "N"), (6, \'H\', "H")];',
+    'static readonly (int Id, uint Vk, string Name)[] Keys = [(1, \'V\', "V"), (2, \'X\', "X"), (3, \'P\', "P"), (4, \'Y\', "Y"), (5, \'N\', "N"), (6, \'H\', "H"), (9, \'S\', "S")];'
+)
+patch_once(
+    "src/NOTEMETQ.Spatial/App.cs",
+    '6 => "hud", 7 or 8 => "type", _ => "stop"',
+    '6 => "hud", 7 or 8 => "type", 9 => "circle.search", _ => "stop"'
+)
+patch_once(
+    "src/NOTEMETQ.Spatial/Acts.cs",
+    '            case "type": TypeLine(); break;',
+    '''            case "type": TypeLine(); break;
+            case "circle.search":
+                if (!_online) return "the core isn't connected";
+                Ui(() =>
+                {
+                    using var picker = new CircleSelectionWindow();
+                    if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK && picker.Selection is { } area)
+                        _ = Send("circle.search", new { x = area.X, y = area.Y, w = area.Width, h = area.Height });
+                });
+                break;'''
+)
+patch_once(
+    "src/NOTEMETQ.Hands/Eyes.cs",
+    '''        return [.. r.Lines.SelectMany((l, i) => l.Words.Select(x => new Word(x.Text, b.Left + (int)x.BoundingRect.X, b.Top + (int)x.BoundingRect.Y, (int)x.BoundingRect.Width, (int)x.BoundingRect.Height, i)))];
+    }
+}''',
+    '''        return [.. r.Lines.SelectMany((l, i) => l.Words.Select(x => new Word(x.Text, b.Left + (int)x.BoundingRect.X, b.Top + (int)x.BoundingRect.Y, (int)x.BoundingRect.Width, (int)x.BoundingRect.Height, i)))];
+    }
+
+    /// <summary>Reads only the region the owner deliberately selected; the pixels are not saved.</summary>
+    public static async Task<string> ReadRegion(int x, int y, int w, int h)
+    {
+        if (w < 12 || h < 12 || w > 12000 || h > 12000 || (long)w * h > 40_000_000)
+            throw new ArgumentException("Select a smaller screen area.");
+        var words = await Read(new Box { Left = x, Top = y, Right = x + w, Bottom = y + h });
+        return string.Join(Environment.NewLine, words.GroupBy(a => a.Line).OrderBy(g => g.Key).Select(g => string.Join(" ", g.Select(a => a.Text))));
+    }
+}'''
+)
+patch_once(
+    "src/NOTEMETQ.Service/Program.cs",
+    '        k.On("ask", async a => await k.Assistant.Ask(a.Str("text") ?? throw new ArgumentException("Say what you need."), a.Str("via") ?? "typed", a.Bool("speak") != false));',
+    '''        k.On("ask", async a => await k.Assistant.Ask(a.Str("text") ?? throw new ArgumentException("Say what you need."), a.Str("via") ?? "typed", a.Bool("speak") != false));
+        k.On("circle.search", async a =>
+        {
+            try
+            {
+                var text = await Ocr.ReadRegion((int)(a.Num("x") ?? 0), (int)(a.Num("y") ?? 0), (int)(a.Num("w") ?? 0), (int)(a.Num("h") ?? 0));
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    k.Show(new("notice", [new Notice("I couldn't read text in that selection. Try circling a larger area with readable text.", "warn")], null, 8));
+                    return Done;
+                }
+                await k.Assistant.Ask("The owner used Circle to Search on a selected screen region. Identify the subject and help research or explain it. OCR text from the selected region:\\n" + text, "screen", true);
+                return Done;
+            }
+            catch (Exception e)
+            {
+                k.Show(new("notice", [new Notice("Circle to Search: " + e.Message, "warn")], null, 8));
+                return Done;
+            }
+        });'''
+)
+print("Applied Ctrl+Alt+S Circle to Search with local region OCR.")
