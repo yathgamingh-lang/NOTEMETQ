@@ -4,6 +4,9 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const execFileAsync = promisify(execFile);
 import { stdin, stdout } from 'node:process';
 
 const SITE = process.env.NOTEMETQ_SITE_URL || 'https://notemetq-portal.onrender.com';
@@ -37,6 +40,7 @@ async function connectAccount(config,device){
  console.log('1. Open '+SITE+'/account.html');
  console.log('2. Sign in or create your NOTEMETQ account.');
  console.log('3. Generate a one-time desktop session code.');
+ try { if (process.platform === 'win32') await execFileAsync('cmd.exe',['/c','start','',SITE+'/account.html']); } catch {}
  const code=(await ask('\nPaste session code: ')).trim();
  if(!code)throw new Error('A session code is required.');
  const d=await api(SITE+'/api/desktop/session/redeem',{method:'POST',body:JSON.stringify({code,deviceId:device.deviceId,deviceName:os.hostname()+' · Windows'})});
