@@ -205,3 +205,23 @@ patch_once(
     "try { Directory.CreateDirectory(Path.GetDirectoryName(At)!); if (File.Exists(At) && new FileInfo(At).Length > 1_000_000) File.Delete(At); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }"
 )
 print("Applied Direct3D hardware/software fallback, bounded graphics startup, and per-user startup logs.")
+
+# Website account + one-time desktop session-code login.
+session_source = Path("patches/SessionGate.cs")
+session_target = root / "src/NOTEMETQ.Spatial/Identity/SessionGate.cs"
+session_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(session_source, session_target)
+patch_once(
+    "src/NOTEMETQ.Spatial/NOTEMETQ.Spatial.csproj",
+    '<PackageReference Include="QRCoder" Version="1.*" />',
+    '<PackageReference Include="QRCoder" Version="1.*" />\n    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.*" />'
+)
+app = root / "src/NOTEMETQ.Spatial/App.cs"
+app_text = app.read_text(encoding="utf-8")
+old_gate = "if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;"
+new_gate = "if (!args.Any(a => !a.StartsWith('-')) && !SessionGate.EnsureAuthenticated()) return 0;\n            if (!args.Any(a => !a.StartsWith('-')) && !CardWizard.EnsureCreated()) return 0;"
+if old_gate not in app_text:
+    raise SystemExit("Could not find the first-launch card wizard gate for session login.")
+app_text = app_text.replace(old_gate, new_gate, 1)
+app.write_text(app_text, encoding="utf-8")
+print("Applied website session-code login and DPAPI-protected desktop session storage.")
