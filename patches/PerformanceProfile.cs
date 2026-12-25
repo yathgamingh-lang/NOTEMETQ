@@ -78,7 +78,7 @@ public static class PerformanceProfile
     {
         var memory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
         var cores = Environment.ProcessorCount;
-        if (memory > 0 && memory <= 4L * 1024 * 1024 * 1024 || cores <= 4)
+        if (memory > 0 && memory <= 8L * 1024 * 1024 * 1024 || cores <= 4)
             return "low";
         if (memory >= 16L * 1024 * 1024 * 1024 && cores >= 12)
             return "high";
