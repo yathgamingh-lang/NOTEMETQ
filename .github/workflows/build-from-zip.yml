@@ -44,6 +44,12 @@ jobs:
         shell: pwsh
         working-directory: source/NOTEMETQ
         run: ./scripts/package.ps1
+      - name: Rename installer to the requested NOTEMETQ.exe
+        shell: pwsh
+        run: |
+          $installer = 'source/NOTEMETQ/dist/release/NOTEMETQ-Setup-0.9.0.exe'
+          if (!(Test-Path $installer)) { throw "Expected installer not found: $installer" }
+          Rename-Item -LiteralPath $installer -NewName 'NOTEMETQ.exe'
       - name: Create updated source ZIP
         shell: pwsh
         run: |
@@ -61,8 +67,8 @@ jobs:
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: NOTEMETQ-Setup-0.9.0
-          path: source/NOTEMETQ/dist/release/NOTEMETQ-Setup-0.9.0.exe
+          name: NOTEMETQ
+          path: source/NOTEMETQ/dist/release/NOTEMETQ.exe
           if-no-files-found: error
       - name: Upload updated source ZIP
         uses: actions/upload-artifact@v4
