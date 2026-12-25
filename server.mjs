@@ -45,6 +45,153 @@ async function v0Request(path, method = "GET", body) {
   const raw = await upstream.text(); let data; try { data = JSON.parse(raw); } catch { data = { message: raw.slice(0, 2000) }; }
   return { status: upstream.status, data };
 }
+
+import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import pg from 'pg';
+
+const { Pool } = pg;
+const scryptAsync = promisify(scryptCallback);
+const authPool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 5, ssl: { rejectUnauthorized: false }, idleTimeoutMillis: 30000, connectionTimeoutMillis: 8000 }) : null;
+const AUTH_COOKIE = 'notemetq_web_session';
+const WEB_SESSION_DAYS = 30;
+const DESKTOP_SESSION_DAYS = 90;
+const authAttempts = new Map();
+
+function digest(value) { return createHash('sha256').update(String(value)).digest('hex'); }
+function randomToken() { return randomBytes(32).toString('base64url'); }
+function accountRateLimit(req, key, max = 10) {
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+  const k = ip + ':' + key, now = Date.now(), old = authAttempts.get(k);
+  if (!old || now - old.at > 10 * 60 * 1000) { authAttempts.set(k, { at: now, n: 1 }); return true; }
+  old.n++; return old.n <= max;
+}
+function cookieValue(req, name) {
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) { const at = part.indexOf('='); if (at > 0 && part.slice(0, at).trim() === name) return decodeURIComponent(part.slice(at + 1).trim()); }
+  return '';
+}
+function setWebCookie(res, token, maxAge = WEB_SESSION_DAYS * 86400) {
+  res.setHeader('set-cookie', AUTH_COOKIE + '=' + encodeURIComponent(token) + '; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=' + maxAge);
+}
+function accountCors(req, res) {
+  const origin = req.headers.origin || '';
+  if (origin === STUDIO_ORIGIN) {
+    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('access-control-allow-credentials', 'true');
+    res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
+    res.setHeader('access-control-allow-headers', 'authorization, content-type');
+    res.setHeader('access-control-max-age', '600');
+    res.setHeader('vary', 'Origin');
+  }
+}
+function requireAuthDb() {
+  if (!authPool) throw Object.assign(new Error('Account service is not configured. Please try again later.'), { status: 503 });
+  return authPool;
+}
+async function webAccount(req) {
+  const token = cookieValue(req, AUTH_COOKIE); if (!token) return null;
+  const db = requireAuthDb();
+  const q = await db.query('SELECT u.id, u.email, u.display_name FROM nmq_web_sessions s JOIN nmq_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.disabled_at IS NULL', [digest(token)]);
+  return q.rows[0] || null;
+}
+async function createWebSession(user, res) {
+  const token = randomToken(), expires = new Date(Date.now() + WEB_SESSION_DAYS * 86400000);
+  await requireAuthDb().query('INSERT INTO nmq_web_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)', [digest(token), user.id, expires]);
+  setWebCookie(res, token);
+  return { id: user.id, email: user.email, displayName: user.display_name };
+}
+async function accountApi(req, res, url) {
+  accountCors(req, res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  try {
+    const db = requireAuthDb(), path = url.pathname;
+    if (path === '/api/account/register' && req.method === 'POST') {
+      if (!accountRateLimit(req, 'register', 5)) return sendJson(res, 429, { message: 'Too many attempts. Wait a few minutes and try again.' });
+      const b = await readJson(req), email = String(b.email || '').trim().toLowerCase(), password = String(b.password || ''), name = String(b.displayName || '').trim().slice(0, 60);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return sendJson(res, 400, { message: 'Enter a valid email address.' });
+      if (password.length < 10 || password.length > 128) return sendJson(res, 400, { message: 'Password must be 10–128 characters.' });
+      if (name.length < 2) return sendJson(res, 400, { message: 'Enter your name.' });
+      const salt = randomBytes(16).toString('hex'), hash = (await scryptAsync(password, salt, 64)).toString('hex');
+      let q; try { q = await db.query('INSERT INTO nmq_users(email,display_name,password_salt,password_hash) VALUES($1,$2,$3,$4) RETURNING id,email,display_name', [email,name,salt,hash]); }
+      catch (e) { if (e.code === '23505') return sendJson(res, 409, { message: 'An account with this email already exists. Sign in instead.' }); throw e; }
+      const user = await createWebSession(q.rows[0], res);
+      return sendJson(res, 201, { user, message: 'Account created.' });
+    }
+    if (path === '/api/account/login' && req.method === 'POST') {
+      if (!accountRateLimit(req, 'login', 10)) return sendJson(res, 429, { message: 'Too many sign-in attempts. Wait a few minutes and try again.' });
+      const b = await readJson(req), email = String(b.email || '').trim().toLowerCase(), password = String(b.password || '');
+      const q = await db.query('SELECT id,email,display_name,password_salt,password_hash FROM nmq_users WHERE email=$1 AND disabled_at IS NULL', [email]);
+      if (!q.rows.length) return sendJson(res, 401, { message: 'Email or password is incorrect.' });
+      const user = q.rows[0], candidate = (await scryptAsync(password, user.password_salt, 64)).toString('hex');
+      if (!timingSafeEqual(Buffer.from(candidate, 'hex'), Buffer.from(user.password_hash, 'hex'))) return sendJson(res, 401, { message: 'Email or password is incorrect.' });
+      const safe = await createWebSession(user, res);
+      return sendJson(res, 200, { user: safe, message: 'Signed in.' });
+    }
+    if (path === '/api/account/me' && req.method === 'GET') {
+      const user = await webAccount(req); return user ? sendJson(res, 200, { user: { id:user.id,email:user.email,displayName:user.display_name } }) : sendJson(res, 401, { message: 'Please sign in.' });
+    }
+    if (path === '/api/account/logout' && req.method === 'POST') {
+      const token = cookieValue(req, AUTH_COOKIE);
+      if (token) await db.query('UPDATE nmq_web_sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL', [digest(token)]);
+      setWebCookie(res, '', 0); return sendJson(res, 200, { ok: true });
+    }
+    if (path === '/api/account/session-code' && req.method === 'POST') {
+      const user = await webAccount(req); if (!user) return sendJson(res, 401, { message: 'Please sign in again.' });
+      const code = randomBytes(5).toString('hex').toUpperCase(), display = code.slice(0,4) + '-' + code.slice(4,8) + '-' + code.slice(8);
+      await db.query('DELETE FROM nmq_desktop_codes WHERE user_id=$1 AND used_at IS NULL', [user.id]);
+      const expires = new Date(Date.now() + 10 * 60 * 1000);
+      await db.query('INSERT INTO nmq_desktop_codes(code_hash,user_id,expires_at) VALUES($1,$2,$3)', [digest(code),user.id,expires]);
+      return sendJson(res, 200, { code: display, expiresAt: expires.toISOString(), note: 'This code can be used once and expires in 10 minutes.' });
+    }
+    if (path === '/api/account/devices' && req.method === 'GET') {
+      const user = await webAccount(req); if (!user) return sendJson(res, 401, { message: 'Please sign in.' });
+      const q = await db.query('SELECT device_id,device_name,created_at,last_seen_at FROM nmq_desktop_sessions WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now() ORDER BY last_seen_at DESC', [user.id]);
+      return sendJson(res, 200, { devices: q.rows });
+    }
+    if (path === '/api/account/devices/revoke' && req.method === 'POST') {
+      const user = await webAccount(req); if (!user) return sendJson(res, 401, { message: 'Please sign in.' });
+      const b = await readJson(req), deviceId = String(b.deviceId || '');
+      if (deviceId) await db.query('UPDATE nmq_desktop_sessions SET revoked_at=now() WHERE user_id=$1 AND device_id=$2 AND revoked_at IS NULL', [user.id,deviceId]);
+      else await db.query('UPDATE nmq_desktop_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [user.id]);
+      return sendJson(res, 200, { ok: true });
+    }
+    return sendJson(res, 404, { message: 'Account API route not found.' });
+  } catch (e) { return sendJson(res, e.status || 500, { message: e.message || 'Account request failed.' }); }
+}
+async function desktopSessionApi(req, res, url) {
+  try {
+    const db = requireAuthDb(), path = url.pathname;
+    if (path === '/api/desktop/session/redeem' && req.method === 'POST') {
+      if (!accountRateLimit(req, 'desktop-redeem', 12)) return sendJson(res, 429, { message: 'Too many code attempts. Wait a few minutes and try again.' });
+      const b = await readJson(req), code = String(b.code || '').replace(/[^a-f0-9]/gi, '').toUpperCase(), deviceId = String(b.deviceId || ''), deviceName = String(b.deviceName || 'Windows PC').slice(0,100);
+      if (code.length !== 10 || !/^[a-f0-9]{32}$/i.test(deviceId)) return sendJson(res, 400, { message: 'Session code or device identity is invalid.' });
+      const client = await db.connect(); let user, token;
+      try {
+        await client.query('BEGIN');
+        const found = await client.query('SELECT c.user_id,u.email,u.display_name FROM nmq_desktop_codes c JOIN nmq_users u ON u.id=c.user_id WHERE c.code_hash=$1 AND c.used_at IS NULL AND c.expires_at>now() AND u.disabled_at IS NULL FOR UPDATE OF c', [digest(code)]);
+        if (!found.rows.length) { await client.query('ROLLBACK'); return sendJson(res, 401, { message: 'Session code is invalid, expired or already used. Generate a fresh code on the website.' }); }
+        user = found.rows[0]; await client.query('UPDATE nmq_desktop_codes SET used_at=now() WHERE code_hash=$1', [digest(code)]);
+        token = randomToken(); const expires = new Date(Date.now() + DESKTOP_SESSION_DAYS * 86400000);
+        await client.query('UPDATE nmq_desktop_sessions SET revoked_at=now() WHERE user_id=$1 AND device_id=$2 AND revoked_at IS NULL', [user.user_id,deviceId]);
+        await client.query('INSERT INTO nmq_desktop_sessions(token_hash,user_id,device_id,device_name,expires_at) VALUES($1,$2,$3,$4,$5)', [digest(token),user.user_id,deviceId,deviceName,expires]);
+        await client.query('COMMIT');
+        return sendJson(res, 200, { token, expiresAt: expires.toISOString(), user: { email:user.email, displayName:user.display_name } });
+      } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+    }
+    if (path === '/api/desktop/session/validate' && req.method === 'POST') {
+      const token = (req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim(), b = await readJson(req), deviceId = String(b.deviceId || '');
+      if (!token || !/^[a-f0-9]{32}$/i.test(deviceId)) return sendJson(res, 401, { message: 'Session is not valid.' });
+      const q = await db.query('UPDATE nmq_desktop_sessions SET last_seen_at=now() WHERE token_hash=$1 AND device_id=$2 AND revoked_at IS NULL AND expires_at>now() RETURNING user_id', [digest(token),deviceId]);
+      if (!q.rows.length) return sendJson(res, 401, { message: 'This desktop session has expired or was revoked.' });
+      const user = await db.query('SELECT email,display_name FROM nmq_users WHERE id=$1 AND disabled_at IS NULL', [q.rows[0].user_id]);
+      if (!user.rows.length) return sendJson(res, 401, { message: 'This account is unavailable.' });
+      return sendJson(res, 200, { valid:true, user:{email:user.rows[0].email,displayName:user.rows[0].display_name} });
+    }
+    return sendJson(res, 404, { message: 'Desktop session route not found.' });
+  } catch (e) { return sendJson(res, e.status || 500, { message: e.message || 'Desktop session request failed.' }); }
+}
+
 async function studioApi(req, res, url) {
   const origin = req.headers.origin || "";
   if (origin === STUDIO_ORIGIN) {
@@ -112,6 +259,8 @@ async function studioApi(req, res, url) {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost');
+  if (url.pathname.startsWith("/api/account/")) return accountApi(req, res, url);
+  if (url.pathname.startsWith("/api/desktop/session/")) return desktopSessionApi(req, res, url);
   if (url.pathname.startsWith("/api/studio/")) return studioApi(req, res, url);
   if (url.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
