@@ -298,3 +298,41 @@ patch_once(
         });'''
 )
 print("Applied Ctrl+Alt+S Circle to Search with local region OCR.")
+
+# Configure the user's local OpenAI-compatible gateway as the safe default for the Custom provider.
+patch_once(
+    "src/NOTEMETQ.Service/Cloud.cs",
+    'settings.Get("cloud.url", "")',
+    'settings.Get("cloud.url", "http://127.0.0.1:31415/v1")'
+)
+patch_once(
+    "src/NOTEMETQ.Service/Cloud.cs",
+    'p.Id == "gemini" ? settings.Get("gemini.model", "gemini-flash-latest") : "";',
+    'p.Id == "gemini" ? settings.Get("gemini.model", "gemini-flash-latest") : p.Id == "custom" ? "auto" : "";'
+)
+patch_once(
+    "src/NOTEMETQ.Control/Setup.cs",
+    'For Ollama: http://localhost:11434/v1   For LM Studio: http://localhost:1234/v1',
+    'OpenAI-compatible local gateway: http://127.0.0.1:31415/v1'
+)
+patch_once(
+    "src/NOTEMETQ.Control/Setup.cs",
+    'V("cloud.url", "")',
+    'V("cloud.url", "http://127.0.0.1:31415/v1")'
+)
+patch_once(
+    "src/NOTEMETQ.Control/Setup.cs",
+    '''        var r = await Call("ai.models", new { id }); if (V("cloud.model." + id, "").Length == 0) { var best = r.Str("suggested") ?? throw new InvalidOperationException("The key works, but no suitable model is offered. Type a model name yourself."); await Call("settings.set", new { key = "cloud.model." + id, value = best }); }
+        await Call("settings.set", new { key = "cloud.provider", value = id }); await Call("settings.set", new { key = "mind.cloud", value = "true" });''',
+    '''        if (!(id == "custom" && V("cloud.model.custom", "auto").Length > 0))
+        {
+            var r = await Call("ai.models", new { id });
+            if (V("cloud.model." + id, "").Length == 0)
+            {
+                var best = r.Str("suggested") ?? throw new InvalidOperationException("The key works, but no suitable model is offered. Type a model name yourself.");
+                await Call("settings.set", new { key = "cloud.model." + id, value = best });
+            }
+        }
+        await Call("settings.set", new { key = "cloud.provider", value = id }); await Call("settings.set", new { key = "mind.cloud", value = "true" });'''
+)
+print("Configured the local OpenAI-compatible gateway URL and automatic model name; credentials remain in Windows DPAPI storage.")
