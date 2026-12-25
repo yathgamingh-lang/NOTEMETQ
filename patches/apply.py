@@ -163,3 +163,45 @@ patch_once(
     'Row("Your data", "Memory, tasks, keys and logs. It stays on this PC.",',
     'Row("Coding Studio", "Create websites, Windows and Android projects, export ZIPs and build with GitHub Actions.", Do("Open Studio", () => { Web("https://notemetq-portal.onrender.com/studio.html"); return Task.CompletedTask; })), Row("Your data", "Memory, tasks, keys and logs. It stays on this PC.",'
 )
+
+// Startup resilience: fall back to Microsoft's software D3D11 driver when a vendor GPU driver
+// cannot create a device, and show a useful error rather than silently disappearing.
+patch_once(
+    "src/NOTEMETQ.Shell/Render/Gpu.cs",
+    "D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, [Vortice.Direct3D.FeatureLevel.Level_11_0], out ID3D11Device? d3d).CheckError();",
+    """ID3D11Device? d3d = null;
+        try { D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, [Vortice.Direct3D.FeatureLevel.Level_11_0], out d3d).CheckError(); }
+        catch (Exception hardwareError)
+        {
+            try { D3D11.D3D11CreateDevice(null, DriverType.Warp, DeviceCreationFlags.BgraSupport, [Vortice.Direct3D.FeatureLevel.Level_11_0], out d3d).CheckError(); }
+            catch (Exception softwareError) { throw new InvalidOperationException("NOTEMETQ could not initialize Direct3D on this PC. Update the graphics driver and Windows, then try again.", new AggregateException(hardwareError, softwareError)); }
+        }"""
+)
+patch_once(
+    "src/NOTEMETQ.Spatial/Engine.cs",
+    "D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0], out ID3D11Device? d).CheckError(); D = d!;",
+    """ID3D11Device? d = null;
+        try { D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0], out d).CheckError(); }
+        catch (Exception hardwareError)
+        {
+            try { D3D11.D3D11CreateDevice(null, DriverType.Warp, DeviceCreationFlags.BgraSupport, [FeatureLevel.Level_11_0], out d).CheckError(); }
+            catch (Exception softwareError) { throw new InvalidOperationException("The NOTEMETQ graphics engine could not start. Check the graphics driver or Windows graphics components.", new AggregateException(hardwareError, softwareError)); }
+        }
+        D = d!;"""
+)
+patch_once(
+    "src/NOTEMETQ.Spatial/App.cs",
+    "_thread.Start(); ready.Wait(); if (_eye == null) throw new InvalidOperationException(\"The graphics device could not be started.\");",
+    "_thread.Start(); if (!ready.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException(\"NOTEMETQ graphics startup timed out after 20 seconds. Check spatial.log in %LOCALAPPDATA%\\NOTEMETQ\\Logs.\"); if (_eye == null) throw new InvalidOperationException(\"The graphics device could not be started. Check spatial.log in %LOCALAPPDATA%\\NOTEMETQ\\Logs.\");"
+)
+patch_once(
+    "src/NOTEMETQ.Spatial/Log.cs",
+    'static readonly string At = Path.Combine(AppContext.BaseDirectory, "spatial.log");',
+    'static readonly string At = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOTEMETQ", "Logs", "spatial.log");'
+)
+patch_once(
+    "src/NOTEMETQ.Spatial/Log.cs",
+    "try { if (File.Exists(At) && new FileInfo(At).Length > 1_000_000) File.Delete(At); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }",
+    "try { Directory.CreateDirectory(Path.GetDirectoryName(At)!); if (File.Exists(At) && new FileInfo(At).Length > 1_000_000) File.Delete(At); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }"
+)
+print("Applied Direct3D hardware/software fallback, bounded graphics startup, and per-user startup logs.")
