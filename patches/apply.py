@@ -192,7 +192,7 @@ patch_once(
 patch_once(
     "src/NOTEMETQ.Spatial/App.cs",
     "_thread.Start(); ready.Wait(); if (_eye == null) throw new InvalidOperationException(\"The graphics device could not be started.\");",
-    "_thread.Start(); if (!ready.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException(\"NOTEMETQ graphics startup timed out after 20 seconds. Check spatial.log in %LOCALAPPDATA%\\NOTEMETQ\\Logs.\"); if (_eye == null) throw new InvalidOperationException(\"The graphics device could not be started. Check spatial.log in %LOCALAPPDATA%\\NOTEMETQ\\Logs.\");"
+    "_thread.Start(); if (!ready.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException(\"NOTEMETQ graphics startup timed out after 20 seconds. Check spatial.log in %LOCALAPPDATA%\\\\NOTEMETQ\\\\Logs.\"); if (_eye == null) throw new InvalidOperationException(\"The graphics device could not be started. Check spatial.log in %LOCALAPPDATA%\\\\NOTEMETQ\\\\Logs.\");"
 )
 patch_once(
     "src/NOTEMETQ.Spatial/Log.cs",
