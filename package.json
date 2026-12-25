@@ -1,8 +1,14 @@
 {
   "name": "notemetq-official-website",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
+  "bin": {
+    "notemetq": "./bin/notemetq.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.mjs"
   },
