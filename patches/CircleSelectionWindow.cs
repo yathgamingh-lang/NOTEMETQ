@@ -35,7 +35,8 @@ public sealed class CircleSelectionWindow : Form
         using var shade = new SolidBrush(Color.FromArgb(76, 7, 10, 18));
         e.Graphics.FillRectangle(shade, ClientRectangle);
         using var labelBg = new SolidBrush(Color.FromArgb(225, 12, 17, 28));
-        e.Graphics.FillRoundedRectangle(labelBg, new Rectangle(22, 22, 360, 48), 12);
+        using var labelPath = Rounded(new Rectangle(22, 22, 360, 48), 12);
+        e.Graphics.FillPath(labelBg, labelPath);
         using var label = new SolidBrush(Color.FromArgb(245, 245, 249));
         using var font = new Font("Segoe UI", 11, FontStyle.Bold);
         e.Graphics.DrawString("CIRCLE TO SEARCH  ·  Drag around an area  ·  Esc to cancel", font, label, 36, 36);
@@ -79,5 +80,14 @@ public sealed class CircleSelectionWindow : Form
         base.OnKeyDown(e);
     }
 
+    static GraphicsPath Rounded(Rectangle r, int radius)
+    {
+        var d = radius * 2; var p = new GraphicsPath();
+        p.AddArc(r.Left, r.Top, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure(); return p;
+    }
     static Rectangle Rect(Point a, Point b) => Rectangle.FromLTRB(Math.Min(a.X,b.X), Math.Min(a.Y,b.Y), Math.Max(a.X,b.X), Math.Max(a.Y,b.Y));
 }
