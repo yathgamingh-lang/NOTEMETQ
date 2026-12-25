@@ -363,3 +363,11 @@ patch_once(
             return 1;
         }'''
 )
+
+
+# Open the full-screen cockpit on every normal launch, not the compact floating-orb resting view.
+patch_once(
+    "src/NOTEMETQ.Spatial/App.cs",
+    'Draw(() => { if (args.Contains("--quiet-start")) { _greeted = true; _eye.Boot(null); _eye.Skip(); } else Boot(); });',
+    'Draw(() => { if (!_rest) Hud(true); if (args.Contains("--quiet-start")) { _greeted = true; _eye.Boot(null); _eye.Skip(); } else Boot(); });'
+)
