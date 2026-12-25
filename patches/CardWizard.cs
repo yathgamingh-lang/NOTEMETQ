@@ -76,22 +76,29 @@ sealed class CardWizardWindow : Form
     readonly Label _step = new() { AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 9) };
     readonly Button _back = ButtonOf("Back", false), _next = ButtonOf("Continue", true), _print = ButtonOf("Print card", false), _finish = ButtonOf("Finish & open NOTEMETQ", true);
     readonly WinPanel _front = new() { BackColor = Ground }, _reverse = new() { BackColor = Ground };
+    readonly WinPanel _header = new() { Dock = DockStyle.Top, Height = 92, BackColor = Color.FromArgb(11, 15, 23) };
+    readonly WinPanel _footer = new() { Dock = DockStyle.Bottom, Height = 76, BackColor = Color.FromArgb(11, 15, 23) };
+    readonly Dictionary<Control, (Rectangle Bounds, float FontSize)> _headerLayout = new(), _footerLayout = new(), _frontLayout = new(), _reverseLayout = new();
+    bool _layoutReady;
     readonly CardPreview _preview = new();
     IdentityCard? _card; string _shareUrl = ""; Bitmap? _qrBitmap; int _page; bool _saved;
 
     public CardWizardWindow()
     {
-        Text = "Create your NOTEMETQ identity card"; ClientSize = new Size(920, 640); MinimumSize = new Size(900, 620); BackColor = Ground; ForeColor = White; Font = new Font("Segoe UI", 10); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+        Text = "NOTEMETQ — Personal Identity"; ClientSize = new Size(1440, 900); MinimumSize = new Size(900, 620); BackColor = Ground; ForeColor = White; Font = new Font("Segoe UI", 10); FormBorderStyle = FormBorderStyle.Sizable; MaximizeBox = true; MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen; WindowState = FormWindowState.Maximized;
         _name.MaxLength = 48; _hobby.MaxLength = 40; _school.MaxLength = 50;
         _zodiac.Items.AddRange(["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"]); _zodiac.SelectedIndex = 0;
-        var header = new WinPanel { Dock = DockStyle.Top, Height = 82, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(header);
+        var header = _header; Controls.Add(header);
         var logo = new Label { Text = "N", Left = 24, Top = 18, Width = 42, Height = 42, TextAlign = ContentAlignment.MiddleCenter, BackColor = Cyan, ForeColor = Ground, Font = new Font("Segoe UI", 21, FontStyle.Bold) }; header.Controls.Add(logo);
         header.Controls.Add(new Label { Text = "NOTEMETQ  /  PERSONAL IDENTITY", Left = 82, Top = 16, AutoSize = true, ForeColor = Cyan, Font = new Font("Segoe UI", 9, FontStyle.Bold) });
         header.Controls.Add(new Label { Text = "Create your card", Left = 82, Top = 38, AutoSize = true, ForeColor = White, Font = new Font("Segoe UI Semibold", 19) });
         header.Controls.Add(new Label { Text = "DEVELOPER  YATHARTH SHRIVASTAVA (NOTEMETQ)     ·     ORGANIZATION  NOTQSHO", Left = 470, Top = 38, AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 8) });
-        _front.SetBounds(20, 96, 880, 440); _reverse.SetBounds(20, 96, 880, 440); Controls.Add(_front); Controls.Add(_reverse);
+        _front.SetBounds(24, 108, 1392, 700); _reverse.SetBounds(24, 108, 1392, 700);
+        _front.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        _reverse.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        Controls.Add(_front); Controls.Add(_reverse);
         BuildFront(); BuildBack();
-        var footer = new WinPanel { Dock = DockStyle.Bottom, Height = 66, BackColor = Color.FromArgb(11, 15, 23) }; Controls.Add(footer);
+        var footer = _footer; Controls.Add(footer);
         _step.SetBounds(26, 22, 340, 22); footer.Controls.Add(_step);
         _back.SetBounds(400, 13, 82, 38); _next.SetBounds(610, 13, 130, 38); _print.SetBounds(500, 13, 104, 38); _finish.SetBounds(748, 13, 150, 38);
         footer.Controls.AddRange([_back, _next, _print, _finish]);
@@ -99,6 +106,39 @@ sealed class CardWizardWindow : Form
         _signature.Changed += (_, _) => RefreshQr();
         _name.TextChanged += (_, _) => _preview.Invalidate(); _hobby.TextChanged += (_, _) => _preview.Invalidate(); _school.TextChanged += (_, _) => _preview.Invalidate(); _age.ValueChanged += (_, _) => _preview.Invalidate(); _zodiac.SelectedIndexChanged += (_, _) => _preview.Invalidate();
         ShowPage(0);
+        Shown += (_, _) => { CaptureLayouts(); ApplyLayouts(); };
+        Resize += (_, _) => { if (_layoutReady) ApplyLayouts(); };
+    }
+
+    void Capture(Control parent, Dictionary<Control, (Rectangle Bounds, float FontSize)> layout)
+    {
+        layout.Clear();
+        foreach (Control child in parent.Controls) layout[child] = (child.Bounds, child.Font.Size);
+    }
+    void Apply(Control parent, Dictionary<Control, (Rectangle Bounds, float FontSize)> layout, int baseWidth, int baseHeight)
+    {
+        if (parent.ClientSize.Width <= 0 || parent.ClientSize.Height <= 0) return;
+        float sx = parent.ClientSize.Width / (float)baseWidth, sy = parent.ClientSize.Height / (float)baseHeight;
+        float scale = Math.Clamp(Math.Min(sx, sy), 1f, 2.2f);
+        foreach (var pair in layout)
+        {
+            var child = pair.Key; var b = pair.Value.Bounds;
+            child.Bounds = new Rectangle((int)Math.Round(b.X * sx), (int)Math.Round(b.Y * sy),
+                Math.Max(1, (int)Math.Round(b.Width * sx)), Math.Max(1, (int)Math.Round(b.Height * sy)));
+            var size = Math.Clamp(pair.Value.FontSize * scale, 8f, 30f);
+            if (Math.Abs(child.Font.Size - size) > .2f)
+                child.Font = new Font(child.Font.FontFamily, size, child.Font.Style, GraphicsUnit.Point);
+        }
+    }
+    void CaptureLayouts()
+    {
+        Capture(_header, _headerLayout); Capture(_footer, _footerLayout);
+        Capture(_front, _frontLayout); Capture(_reverse, _reverseLayout); _layoutReady = true;
+    }
+    void ApplyLayouts()
+    {
+        Apply(_header, _headerLayout, 920, 82); Apply(_footer, _footerLayout, 920, 66);
+        Apply(_front, _frontLayout, 880, 440); Apply(_reverse, _reverseLayout, 880, 440);
     }
 
     static TextBox Field() => new() { BorderStyle = BorderStyle.FixedSingle, BackColor = PanelInk, ForeColor = White, Font = new Font("Segoe UI", 11), Height = 34 };
@@ -233,7 +273,9 @@ sealed class CardPreview : WinPanel
     public CardPreview() { DoubleBuffered = true; BackColor = Color.FromArgb(12, 17, 27); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        base.OnPaint(e); var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; var r = new Rectangle(8, 8, Width - 16, Height - 16); using var path = new GraphicsPath(); const int radius = 20; path.AddArc(r.X, r.Y, radius, radius, 180, 90); path.AddArc(r.Right - radius, r.Y, radius, radius, 270, 90); path.AddArc(r.Right - radius, r.Bottom - radius, radius, radius, 0, 90); path.AddArc(r.X, r.Bottom - radius, radius, radius, 90, 90); path.CloseFigure(); using var bg = new LinearGradientBrush(r, Color.FromArgb(17, 31, 47), Color.FromArgb(32, 22, 53), 25); g.FillPath(bg, path); using var pen = new Pen(Color.FromArgb(100, 100, 224, 255), 1.4f); g.DrawPath(pen, path);
+        base.OnPaint(e); var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.ScaleTransform(Width / 420f, Height / 250f);
+        var r = new Rectangle(8, 8, 404, 234); using var path = new GraphicsPath(); const int radius = 20; path.AddArc(r.X, r.Y, radius, radius, 180, 90); path.AddArc(r.Right - radius, r.Y, radius, radius, 270, 90); path.AddArc(r.Right - radius, r.Bottom - radius, radius, radius, 0, 90); path.AddArc(r.X, r.Bottom - radius, radius, radius, 90, 90); path.CloseFigure(); using var bg = new LinearGradientBrush(r, Color.FromArgb(17, 31, 47), Color.FromArgb(32, 22, 53), 25); g.FillPath(bg, path); using var pen = new Pen(Color.FromArgb(100, 100, 224, 255), 1.4f); g.DrawPath(pen, path);
         using var logo = new SolidBrush(Color.FromArgb(100, 224, 255)); using var title = new Font("Segoe UI", 12, FontStyle.Bold); using var micro = new Font("Segoe UI", 7, FontStyle.Bold); using var main = new Font("Segoe UI Semibold", 18); using var body = new Font("Segoe UI", 9); using var white = new SolidBrush(Color.White); using var muted = new SolidBrush(Color.FromArgb(175, 190, 210));
         g.DrawString("NOTEMETQ", title, white, 24, 22); g.DrawString("NOTQSHO  /  PERSONAL ID", micro, logo, 24, 48); var c = Card; g.DrawString(c?.Name ?? "YOUR NAME", main, white, 24, 92); g.DrawString($"AGE  {c?.Age.ToString() ?? "—"}       ZODIAC  {c?.Zodiac ?? "—"}", body, muted, 24, 132); g.DrawString("HOBBY  " + (c?.Hobby ?? "Your hobby"), body, muted, 24, 160); g.DrawString("SCHOOL  " + (c?.School ?? "Your school"), body, muted, 24, 188); g.DrawString("DEVELOPER  YATHARTH SHRIVASTAVA", micro, muted, 24, 222);
     }
