@@ -341,3 +341,8 @@ patch_once(
     'Here(s.Get("cloud.url", ""))',
     'Here(s.Get("cloud.url", "http://127.0.0.1:31415/v1"))'
 )
+patch_once(
+    "src/NOTEMETQ.Control/Setup.cs",
+    'Keys("Ctrl+Alt+H", "Open or close the cockpit.")',
+    'Keys("Ctrl+Alt+H", "Open or close the cockpit."), Keys("Ctrl+Alt+S", "Circle a screen area and ask NOTEMETQ to search its text.")'
+)
